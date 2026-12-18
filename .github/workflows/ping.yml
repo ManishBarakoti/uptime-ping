@@ -39,7 +39,7 @@ jobs:
           CLAUDE_TOKEN_5X: ${{ secrets.CLAUDE_TOKEN_5X }}
           CLAUDE_TOKEN_20X: ${{ secrets.CLAUDE_TOKEN_20X }}
           REPLY: ${{ inputs.reply }}
-          LOOP_SECONDS: "40"
+          LOOP_SECONDS: "45"
           ROUND_GAP: "20"
       - name: save
         run: |
