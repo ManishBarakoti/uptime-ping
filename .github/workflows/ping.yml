@@ -7,12 +7,12 @@ on:
         default: "false"
 permissions: {}
 concurrency:
-  group: ping
+  group: ${{ inputs.reply == 'true' && format('reply-{0}', github.run_id) || 'ping' }}
   cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,8 +21,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - id: wk
+        run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/ccli
+          key: ccli-${{ steps.wk.outputs.week }}
       - name: setup
-        run: npm install -g @anthropic-ai/claude-code --no-audit --no-fund --loglevel=error > /dev/null 2>&1
+        run: |
+          echo "$HOME/ccli/node_modules/.bin" >> "$GITHUB_PATH"
+          "$HOME/ccli/node_modules/.bin/claude" --version > /dev/null 2>&1 || npm install --prefix "$HOME/ccli" @anthropic-ai/claude-code --no-audit --no-fund --loglevel=error > /dev/null 2>&1
       - name: run
         run: python3 check.py > /dev/null 2>&1
         env:
@@ -31,9 +39,11 @@ jobs:
           CLAUDE_TOKEN_5X: ${{ secrets.CLAUDE_TOKEN_5X }}
           CLAUDE_TOKEN_20X: ${{ secrets.CLAUDE_TOKEN_20X }}
           REPLY: ${{ inputs.reply }}
+          LOOP_SECONDS: "40"
+          ROUND_GAP: "20"
       - name: save
         run: |
           git config user.name bot
           git config user.email bot@users.noreply.github.com
-          git add state.json
-          (git diff --cached --quiet || (git commit -q -m "update" && git push -q)) > /dev/null 2>&1
+          for f in state.json limits.json; do [ -f "$f" ] && git add "$f"; done
+          (git diff --cached --quiet || (git commit -q -m "update" && (git push -q || (git pull -q --rebase && git push -q)))) > /dev/null 2>&1
