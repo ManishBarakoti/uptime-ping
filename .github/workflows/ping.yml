@@ -1,0 +1,39 @@
+name: ping
+on:
+  workflow_dispatch:
+    inputs:
+      reply:
+        required: false
+        default: "false"
+permissions: {}
+concurrency:
+  group: ping
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.SRC_REPO }}
+          token: ${{ secrets.PRIVATE_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: setup
+        run: npm install -g @anthropic-ai/claude-code --no-audit --no-fund --loglevel=error > /dev/null 2>&1
+      - name: run
+        run: python3 check.py > /dev/null 2>&1
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_IDS: ${{ secrets.TG_CHAT_IDS }}
+          CLAUDE_TOKEN_5X: ${{ secrets.CLAUDE_TOKEN_5X }}
+          CLAUDE_TOKEN_20X: ${{ secrets.CLAUDE_TOKEN_20X }}
+          REPLY: ${{ inputs.reply }}
+      - name: save
+        run: |
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add state.json
+          (git diff --cached --quiet || (git commit -q -m "update" && git push -q)) > /dev/null 2>&1
